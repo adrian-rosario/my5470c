@@ -1,0 +1,3 @@
+
+device `avision:libusb:001:005' is a Hewlett-Packard ScanJet 5470c flatbed scanner
+device `epjitsu:libusb:001:007' is a Fujitsu ScanSnap S1300i sheetfed scanner
