@@ -1,0 +1,21 @@
+# Swift / SPM
+.build/
+.swiftpm/
+Package.resolved
+
+# Xcode
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# macOS
+.DS_Store
+
+# Local / scratch
+*.local
+scratch/
+scans/
+
+# Private build plans — not published (ignored by folder and by suffix)
+build-plans/
+*.plan.md
