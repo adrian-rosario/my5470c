@@ -12,7 +12,7 @@ scanner, choose resolution and mode, preview and crop, and save a PNG or TIFF.
 
 ## Requirements
 
-- macOS 13+ (current). Legacy-macOS support is a later goal.
+- macOS 14+ (current). Legacy-macOS support is a later goal.
 - [Homebrew](https://brew.sh) with SANE backends:
   ```sh
   brew install sane-backends

@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "My5470c",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v14)],
     products: [
         .library(name: "ScanKit", targets: ["ScanKit"]),
         .executable(name: "My5470cApp", targets: ["My5470cApp"]),
