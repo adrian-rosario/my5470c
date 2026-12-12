@@ -5,8 +5,11 @@ macOS (Apple Silicon and Intel) — instead of landfilling a working scanner or 
 software.
 
 A scanner this old has no native macOS driver, so my5470c drives it through **[SANE](http://www.sane-project.org/)**
-(the `avision` backend) by shelling out to `scanimage`, wrapped in a clean SwiftUI interface: pick the
-scanner, choose resolution and mode, preview and crop, and save a PNG or TIFF.
+by shelling out to `scanimage`, wrapped in a clean SwiftUI interface: pick the scanner, choose resolution
+and (where the backend offers it) mode, preview and crop, and save a PNG or TIFF. Depending on your SANE
+version the 5470c is handled by either the `avision` or the `hp5400` backend; the app reads each backend's
+reported capabilities and adapts — the `hp5400` backend, for instance, scans in a fixed native colour mode
+and exposes no mode setting.
 
 > Status: early. See the milestones below.
 
@@ -18,7 +21,46 @@ scanner, choose resolution and mode, preview and crop, and save a PNG or TIFF.
   brew install sane-backends
   ```
   The app detects whether `scanimage` is present and points you here if it isn't.
-- The scanner connected over USB.
+- A **Swift 6 toolchain** (Xcode 16 or newer). Check with `swift --version`.
+- The scanner connected over USB — needed only to *scan*; the project builds and tests without it.
+
+## Install and run
+
+CLI-first: everything builds, runs and tests with the Swift toolchain — no Xcode project or run
+configuration required.
+
+```sh
+# 1. Get the code
+git clone https://github.com/adrian-rosario/my5470c.git
+cd my5470c
+
+# 2. Install the SANE backends (one time)
+brew install sane-backends
+
+# 3. Build and launch the app
+swift build
+swift run My5470cApp
+```
+
+Verify SANE can see the scanner (optional, needs the 5470c plugged in over USB):
+
+```sh
+scanimage -L        # should list the HP ScanJet 5470c via the avision backend
+```
+
+Run the unit tests — no scanner required, they run against captured CLI fixtures:
+
+```sh
+swift test
+```
+
+Check formatting the way CI does:
+
+```sh
+swift format lint --recursive --strict Sources Tests
+```
+
+Tests, build and the format lint are exactly what GitHub Actions runs on every push and pull request.
 
 ## How it works
 
