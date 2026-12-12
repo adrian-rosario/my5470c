@@ -145,6 +145,7 @@ struct ContentView: View {
                             Text("Medium").tag(DescreenStrength.medium)
                             Text("Strong").tag(DescreenStrength.strong)
                         }
+                        Toggle("Deskew", isOn: $model.processing.deskew)
                         Toggle("Sharpen", isOn: $model.processing.sharpen)
                         Toggle("Auto-crop to content", isOn: $model.processing.autoCrop)
                         Text("Descreen removes the moiré from scanned printed pages.")

@@ -13,6 +13,7 @@ public struct ProcessingOptions: Sendable, Equatable {
     }
 
     public var descreen: DescreenStrength = .off
+    public var deskew: Bool = false
     public var autoCrop: Bool = false
     public var sharpen: Bool = false
     public var output: Output = .color
@@ -21,13 +22,14 @@ public struct ProcessingOptions: Sendable, Equatable {
 
     /// True when no stage would change the image — the raw scan can be used as-is.
     public var isIdentity: Bool {
-        descreen == .off && !autoCrop && !sharpen && output == .color
+        descreen == .off && !deskew && !autoCrop && !sharpen && output == .color
     }
 
     /// Apply the enabled stages, in order, to `image`.
     public func apply(to image: PixelImage) -> PixelImage {
         var img = image
         if descreen != .off { img = img.descreen(descreen) }
+        if deskew { img = img.deskew() }
         if autoCrop, let rect = img.contentRect() { img = img.cropped(to: rect) }
         if sharpen { img = img.unsharpMask() }
         switch output {
