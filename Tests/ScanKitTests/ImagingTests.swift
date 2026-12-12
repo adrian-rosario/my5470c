@@ -167,6 +167,23 @@ import Testing
         #expect(back.pixels == img.pixels)
     }
 
+    @Test func bwThresholdControlsTheCutoff() {
+        let gray = solid(1, 1, 100, 100, 100)  // luma 100
+        #expect(gray.blackAndWhite(threshold: 90).pixels[0] == 255)  // 100 >= 90 → white
+        #expect(gray.blackAndWhite(threshold: 150).pixels[0] == 0)  // 100 < 150 → black
+    }
+
+    @Test func pipelineUsesTheBWThreshold() {
+        var low = ProcessingOptions()
+        low.output = .blackAndWhite
+        low.bwThreshold = 90
+        var high = low
+        high.bwThreshold = 150
+        let gray = solid(1, 1, 100, 100, 100)
+        #expect(low.apply(to: gray).pixels[0] == 255)
+        #expect(high.apply(to: gray).pixels[0] == 0)
+    }
+
     // MARK: units
 
     @Test func unitFormatting() {

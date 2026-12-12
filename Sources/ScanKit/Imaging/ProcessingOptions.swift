@@ -13,10 +13,15 @@ public struct ProcessingOptions: Sendable, Equatable {
     }
 
     public var descreen: DescreenStrength = .off
+    /// Use the slower frequency-domain (FFT) descreen instead of the fast Gaussian one.
+    public var descreenHighQuality: Bool = false
     public var deskew: Bool = false
     public var autoCrop: Bool = false
     public var sharpen: Bool = false
     public var output: Output = .color
+    /// The luminance cut-off for Black & White output (0...255): pixels at or above become white,
+    /// below become black. Only used when `output == .blackAndWhite`.
+    public var bwThreshold: Double = 128
 
     public init() {}
 
@@ -28,14 +33,17 @@ public struct ProcessingOptions: Sendable, Equatable {
     /// Apply the enabled stages, in order, to `image`.
     public func apply(to image: PixelImage) -> PixelImage {
         var img = image
-        if descreen != .off { img = img.descreen(descreen) }
+        if descreen != .off {
+            img = descreenHighQuality ? img.descreenFFT(descreen) : img.descreen(descreen)
+        }
         if deskew { img = img.deskew() }
         if autoCrop, let rect = img.contentRect() { img = img.cropped(to: rect) }
         if sharpen { img = img.unsharpMask() }
         switch output {
         case .color: break
         case .grayscale: img = img.grayscale()
-        case .blackAndWhite: img = img.blackAndWhite()
+        case .blackAndWhite:
+            img = img.blackAndWhite(threshold: UInt8(max(0, min(255, bwThreshold.rounded()))))
         }
         return img
     }

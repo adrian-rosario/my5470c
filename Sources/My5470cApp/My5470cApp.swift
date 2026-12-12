@@ -139,12 +139,27 @@ struct ContentView: View {
                             Text("Grayscale").tag(ProcessingOptions.Output.grayscale)
                             Text("Black & White").tag(ProcessingOptions.Output.blackAndWhite)
                         }
+                        if model.processing.output == .blackAndWhite {
+                            LabeledContent("Threshold") {
+                                HStack {
+                                    Slider(value: $model.processing.bwThreshold, in: 0...255)
+                                    Text("\(Int(model.processing.bwThreshold))")
+                                        .monospacedDigit()
+                                        .frame(width: 30, alignment: .trailing)
+                                }
+                            }
+                        }
                         Picker("Descreen", selection: $model.processing.descreen) {
                             Text("Off").tag(DescreenStrength.off)
                             Text("Light").tag(DescreenStrength.light)
                             Text("Medium").tag(DescreenStrength.medium)
                             Text("Strong").tag(DescreenStrength.strong)
                         }
+                        Toggle(
+                            "High-quality descreen (slower)",
+                            isOn: $model.processing.descreenHighQuality
+                        )
+                        .disabled(model.processing.descreen == .off)
                         Toggle("Deskew", isOn: $model.processing.deskew)
                         Toggle("Sharpen", isOn: $model.processing.sharpen)
                         Toggle("Auto-crop to content", isOn: $model.processing.autoCrop)
