@@ -137,10 +137,10 @@ import Testing
                 "--format=png",
                 "--mode", "Gray",
                 "--resolution", "300",
-                "-l", "10.00mm",
-                "-t", "20.00mm",
-                "-x", "100.00mm",
-                "-y", "150.00mm",
+                "-l", "10",
+                "-t", "20",
+                "-x", "100",
+                "-y", "150",
             ])
     }
 
@@ -155,6 +155,26 @@ import Testing
                 "--format=tiff",
                 "--mode", "Color",
                 "--resolution", "75",
+            ])
+    }
+
+    @Test func aDeviceWithNoModeOptionOmitsModeAndIsNotRefused() throws {
+        // The hp5400 backend (the real 5470c) offers no `--mode`. Scanning must not send one, and
+        // must not be refused for a mode the device never listed — the live-device bug.
+        let caps = ScanimageParser.capabilities(
+            fromHelp: try Fixture.text("help-hp5400-5470c"),
+            deviceID: "hp5400:libusb:032:041")
+        #expect(caps.modes.isEmpty)
+        let command = try makeClient().scanCommand(
+            settings: ScanSettings(resolution: 150, mode: .color),
+            format: .png,
+            capabilities: caps)
+        #expect(!command.arguments.contains("--mode"))
+        #expect(
+            command.arguments == [
+                "-d", "hp5400:libusb:032:041",
+                "--format=png",
+                "--resolution", "150",
             ])
     }
 

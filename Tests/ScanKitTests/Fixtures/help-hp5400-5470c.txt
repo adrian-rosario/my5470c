@@ -1,0 +1,24 @@
+Options specific to device `hp5400:libusb:032:041':
+    --resolution 75|150|300|600|1200dpi [75]
+        Sets the resolution of the scanned image.
+  Geometry:
+    -l 0..216mm (in steps of 1) [0]
+        Top-left x position of scan area.
+    -t 0..297mm (in steps of 1) [0]
+        Top-left y position of scan area.
+    -x 0..216mm (in steps of 1) [216]
+        Width of scan-area.
+    -y 0..297mm (in steps of 1) [297]
+        Height of scan-area.
+  Enhancement:
+    --red-gamma-table 0..65535,... (in steps of 1)
+        Gamma-correction table for the red band.
+    --green-gamma-table 0..65535,... (in steps of 1)
+        Gamma-correction table for the green band.
+    --blue-gamma-table 0..65535,... (in steps of 1)
+        Gamma-correction table for the blue band.
+  Sensors:
+    --color-bw-state Color|Gray [Color] [advanced]
+        Reads state of BW/colour panel setting
+    --copies-count 0..99 (in steps of 1) [1] [advanced]
+        Reads state of copy count panel setting

@@ -70,4 +70,17 @@ import Testing
         #expect(caps.bedWidthMM == 216)
         #expect(caps.bedHeightMM == 0)
     }
+
+    /// The real 5470c on the hp5400 backend offers no `--mode` option, and `--color-bw-state` is a
+    /// read-only panel sensor, not a scan mode. Captured from an actual device.
+    @Test func hp5400DeviceOffersNoModesAndParsesResolutions() throws {
+        let caps = ScanimageParser.capabilities(
+            fromHelp: try Fixture.text("help-hp5400-5470c"),
+            deviceID: "hp5400:libusb:032:041")
+        #expect(caps.modes.isEmpty)
+        #expect(caps.resolutions == [75, 150, 300, 600, 1200])
+        #expect(caps.bedWidthMM == 216)
+        #expect(caps.bedHeightMM == 297)
+        #expect(caps.device.backend == "hp5400")
+    }
 }

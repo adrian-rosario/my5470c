@@ -41,7 +41,10 @@ public protocol SaneClient: Sendable {
     ) async throws -> Data
 }
 
-/// A `SaneClient` backed by the `scanimage` CLI (the SANE `avision` backend for the 5470c).
+/// A `SaneClient` backed by the `scanimage` CLI. The 5470c is claimed by whichever SANE backend
+/// the installed version assigns it — `avision` on some, `hp5400` on others — and the client is
+/// capability-driven, so it adapts to what each backend actually reports (the hp5400 backend, for
+/// one, exposes no `--mode` option).
 public struct ScanimageClient: SaneClient {
     /// Where Homebrew installs `scanimage`, in lookup order. A macOS GUI app does not inherit the
     /// shell's PATH, so the bare name is only a last resort.
@@ -88,21 +91,27 @@ public struct ScanimageClient: SaneClient {
         let deviceID = capabilities.device.deviceID
         try Self.validateDeviceID(deviceID)
 
-        guard capabilities.modes.contains(settings.mode) else {
-            throw SaneError.invalidRequest(
-                reason: "\(settings.mode.rawValue) is not offered by \(deviceID)")
+        // Some backends expose no `--mode` option at all (e.g. the hp5400 backend the 5470c uses
+        // on current SANE: it scans in its native colour mode). When the device lists no modes we
+        // neither validate nor send `--mode` — sending one the device never offered is refused.
+        // When it does list modes, the chosen one must be among them.
+        let deviceOffersModes = !capabilities.modes.isEmpty
+        if deviceOffersModes {
+            guard capabilities.modes.contains(settings.mode) else {
+                throw SaneError.invalidRequest(
+                    reason: "\(settings.mode.rawValue) is not offered by \(deviceID)")
+            }
         }
         guard capabilities.resolutions.contains(settings.resolution) else {
             throw SaneError.invalidRequest(
                 reason: "\(settings.resolution) dpi is not offered by \(deviceID)")
         }
 
-        var arguments = [
-            "-d", deviceID,
-            "--format=\(format.rawValue)",
-            "--mode", settings.mode.rawValue,
-            "--resolution", String(settings.resolution),
-        ]
+        var arguments = ["-d", deviceID, "--format=\(format.rawValue)"]
+        if deviceOffersModes {
+            arguments += ["--mode", settings.mode.rawValue]
+        }
+        arguments += ["--resolution", String(settings.resolution)]
         // `--source` is not sent. The 5470c offers only `Flatbed`, which is the driver default.
         if let area = settings.area {
             try Self.validate(area, against: capabilities)
@@ -177,8 +186,11 @@ public struct ScanimageClient: SaneClient {
         }
     }
 
-    /// Two decimals, so the output is locale-independent and stable for tests.
+    /// A geometry value for `scanimage`'s `-l -t -x -y`, in millimetres. `scanimage` wants a bare
+    /// number in the option's own unit (mm here) — a "mm" suffix is rejected as a bad value, which
+    /// silently broke every region scan. The device steps in whole millimetres, so round to an
+    /// integer; `%.0f` keeps it locale-independent and stable for tests.
     private static func millimetres(_ value: Double) -> String {
-        String(format: "%.2fmm", value)
+        String(format: "%.0f", value)
     }
 }
