@@ -132,7 +132,7 @@ struct ContentView: View {
                     }
                 }
 
-                if model.image != nil {
+                if model.previewImage != nil || model.image != nil {
                     Section("Adjust") {
                         Picker("Output", selection: $model.processing.output) {
                             Text("Color").tag(ProcessingOptions.Output.color)
@@ -148,11 +148,17 @@ struct ContentView: View {
                         Toggle("Deskew", isOn: $model.processing.deskew)
                         Toggle("Sharpen", isOn: $model.processing.sharpen)
                         Toggle("Auto-crop to content", isOn: $model.processing.autoCrop)
-                        Text("Descreen removes the moiré from scanned printed pages.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        if model.image == nil {
+                            Text("Scan the full bed or a selection to adjust it.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Descreen removes the moiré from scanned printed pages.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    .disabled(model.isBusy)
+                    .disabled(model.image == nil || model.isBusy)
                 }
 
                 Section {
