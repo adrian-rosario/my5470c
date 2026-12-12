@@ -12,7 +12,9 @@ let package = Package(
         // Pure, platform-light scanning engine — no UI, no hardware in tests.
         .target(name: "ScanKit"),
         // SwiftUI macOS app (run with `swift run My5470cApp`).
-        .executableTarget(name: "My5470cApp", dependencies: ["ScanKit"]),
+        .executableTarget(
+            name: "My5470cApp", dependencies: ["ScanKit"],
+            resources: [.process("Resources")]),
         // Fixtures captured from the real 5470c (scanimage -L / --help) drive these tests.
         .testTarget(
             name: "ScanKitTests", dependencies: ["ScanKit"],

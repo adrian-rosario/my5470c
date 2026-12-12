@@ -11,6 +11,14 @@ struct My5470cApp: App {
         // the Save exporter won't present. Promote it to a normal foreground app.
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate(ignoringOtherApps: true)
+
+        // Replace the generic SwiftPM-executable Dock icon with the app icon. This works even when
+        // run unbundled via `swift run`; a real `.app` bundle (M10) will carry the .icns instead.
+        if let url = Bundle.module.url(forResource: "AppIcon", withExtension: "png"),
+            let icon = NSImage(contentsOf: url)
+        {
+            NSApplication.shared.applicationIconImage = icon
+        }
     }
 
     var body: some Scene {
@@ -81,6 +89,10 @@ struct ContentView: View {
                             Text("PNG").tag(ScanFormat.png)
                             Text("TIFF").tag(ScanFormat.tiff)
                         }
+                        Picker("Units", selection: $model.lengthUnit) {
+                            Text("Millimeters").tag(LengthUnit.millimeters)
+                            Text("Inches").tag(LengthUnit.inches)
+                        }
                     }
                 }
 
@@ -105,8 +117,8 @@ struct ContentView: View {
                     if let area = model.selectionArea {
                         LabeledContent(
                             "Selection",
-                            value: String(
-                                format: "%.0f × %.0f mm", area.width, area.height)
+                            value: model.lengthUnit.formatSize(
+                                width: area.width, height: area.height)
                         )
                         .font(.caption)
                         Button("Clear selection", systemImage: "xmark") {
@@ -118,6 +130,28 @@ struct ContentView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                }
+
+                if model.image != nil {
+                    Section("Adjust") {
+                        Picker("Output", selection: $model.processing.output) {
+                            Text("Color").tag(ProcessingOptions.Output.color)
+                            Text("Grayscale").tag(ProcessingOptions.Output.grayscale)
+                            Text("Black & White").tag(ProcessingOptions.Output.blackAndWhite)
+                        }
+                        Picker("Descreen", selection: $model.processing.descreen) {
+                            Text("Off").tag(DescreenStrength.off)
+                            Text("Light").tag(DescreenStrength.light)
+                            Text("Medium").tag(DescreenStrength.medium)
+                            Text("Strong").tag(DescreenStrength.strong)
+                        }
+                        Toggle("Sharpen", isOn: $model.processing.sharpen)
+                        Toggle("Auto-crop to content", isOn: $model.processing.autoCrop)
+                        Text("Descreen removes the moiré from scanned printed pages.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .disabled(model.isBusy)
                 }
 
                 Section {
@@ -150,6 +184,12 @@ struct ContentView: View {
             defaultFilename: "scan"
         ) { result in
             model.noteExport(result)
+        }
+        .onChange(of: model.processing) { _, _ in
+            Task { await model.reprocess() }
+        }
+        .onChange(of: model.format) { _, _ in
+            Task { await model.reprocess() }
         }
         .task { await model.refreshDevices() }
     }

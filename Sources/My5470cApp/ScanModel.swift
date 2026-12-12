@@ -36,13 +36,23 @@ final class ScanModel {
     /// nearest value the device actually offers to this target is used.
     private static let previewTargetDPI = 100
 
+    /// Post-capture adjustments (descreen, auto-crop, sharpen, tone). Applied to the raw scan to
+    /// produce `image`/`imageData`; changing them re-renders from the raw pixels (no re-scan).
+    var processing = ProcessingOptions()
+
+    /// The unit lengths are shown in (display only — scans are always in mm).
+    var lengthUnit: LengthUnit = .millimeters
+
     // Output
     /// A low-res full-bed scan used only for cropping. Separate from the final image.
     private(set) var previewImage: CGImage?
-    /// The final (full-bed or region) scan, decoded for display.
+    /// The final (full-bed or region) scan, decoded for display — raw or adjusted per `processing`.
     private(set) var image: CGImage?
-    /// The final scan's bytes (PNG/TIFF), what Save writes.
+    /// The final scan's bytes (PNG/TIFF), what Save writes — raw or adjusted per `processing`.
     private(set) var imageData: Data?
+    /// The unmodified scan, kept so adjustments re-render without re-scanning.
+    private(set) var rawImageData: Data?
+    private var rawPixels: PixelImage?
 
     /// The crop marquee in normalized preview coordinates (`0...1`, top-left origin). `nil` scans
     /// the whole bed. Set by the crop overlay.
@@ -137,13 +147,44 @@ final class ScanModel {
         }
     }
 
-    /// Run a final scan and store it as the result image/bytes (not the preview).
+    /// Run a final scan, keep the raw bytes, and render the result through the current adjustments.
     private func finalScan(settings: ScanSettings, caps: ScannerCapabilities) async throws {
         let data = try await client.scan(
             settings: settings, format: format, capabilities: caps)
-        imageData = data
-        image = Self.decode(data)
+        rawImageData = data
+        rawPixels = PixelImageCodec.decode(data)
+        try await renderProcessed()
         statusMessage = "Scanned \(data.count / 1024) KB."
+    }
+
+    /// Re-render `image`/`imageData` from the raw scan using the current `processing`. Called after a
+    /// scan and whenever an adjustment changes. The pipeline runs off the main actor (it can be slow
+    /// on a full-bed scan); `PixelImage`/`ProcessingOptions` are `Sendable`.
+    func reprocess() async {
+        guard rawPixels != nil || rawImageData != nil else { return }
+        await run("Applying adjustments…") { try await self.renderProcessed() }
+    }
+
+    private func renderProcessed() async throws {
+        guard let raw = rawPixels, let rawData = rawImageData else {
+            // Decode failed earlier: fall back to the raw bytes unmodified.
+            imageData = rawImageData
+            image = rawImageData.flatMap(Self.decode)
+            return
+        }
+        if processing.isIdentity {
+            imageData = rawData
+            image = PixelImageCodec.cgImage(from: raw) ?? Self.decode(rawData)
+            return
+        }
+        let options = processing
+        let outputFormat = format
+        let processed = await Task.detached { options.apply(to: raw) }.value
+        guard let data = PixelImageCodec.encode(processed, as: outputFormat) else {
+            throw SaneError.invalidRequest(reason: "could not render the adjusted image")
+        }
+        imageData = data
+        image = PixelImageCodec.cgImage(from: processed) ?? Self.decode(data)
     }
 
     /// Drives the SwiftUI `fileExporter` sheet. The Save button sets this true.

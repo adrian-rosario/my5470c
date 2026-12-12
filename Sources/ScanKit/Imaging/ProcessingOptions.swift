@@ -1,0 +1,40 @@
+import Foundation
+
+/// The post-capture adjustments the user has chosen, and the order they apply in. Pure and
+/// `Sendable`, so the (potentially slow) pipeline can run off the main actor on a detached task.
+///
+/// Pipeline order: descreen → auto-crop → sharpen → tone convert. Descreen first so sharpening and
+/// cropping act on de-moiréd pixels; convert last so colour is available to every earlier stage.
+public struct ProcessingOptions: Sendable, Equatable {
+
+    /// Final tone of the output.
+    public enum Output: String, Sendable, CaseIterable {
+        case color, grayscale, blackAndWhite
+    }
+
+    public var descreen: DescreenStrength = .off
+    public var autoCrop: Bool = false
+    public var sharpen: Bool = false
+    public var output: Output = .color
+
+    public init() {}
+
+    /// True when no stage would change the image — the raw scan can be used as-is.
+    public var isIdentity: Bool {
+        descreen == .off && !autoCrop && !sharpen && output == .color
+    }
+
+    /// Apply the enabled stages, in order, to `image`.
+    public func apply(to image: PixelImage) -> PixelImage {
+        var img = image
+        if descreen != .off { img = img.descreen(descreen) }
+        if autoCrop, let rect = img.contentRect() { img = img.cropped(to: rect) }
+        if sharpen { img = img.unsharpMask() }
+        switch output {
+        case .color: break
+        case .grayscale: img = img.grayscale()
+        case .blackAndWhite: img = img.blackAndWhite()
+        }
+        return img
+    }
+}
