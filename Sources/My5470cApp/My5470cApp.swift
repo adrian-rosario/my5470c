@@ -1,8 +1,18 @@
+import AppKit
 import ScanKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main
 struct My5470cApp: App {
+    init() {
+        // Run from SwiftPM (`swift run`) there is no app bundle, so macOS would treat this as an
+        // accessory: no Dock icon, invisible to Cmd-Tab, and — the real problem — file panels like
+        // the Save exporter won't present. Promote it to a normal foreground app.
+        NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -55,8 +65,14 @@ struct ContentView: View {
 
                 if let caps = model.capabilities {
                     Section("Settings") {
-                        Picker("Mode", selection: $model.mode) {
-                            ForEach(caps.modes, id: \.self) { Text($0.rawValue).tag($0) }
+                        if caps.modes.isEmpty {
+                            // The backend offers no selectable mode (e.g. hp5400): it scans in its
+                            // native colour mode. Show that rather than an empty picker.
+                            LabeledContent("Mode", value: "Color (native)")
+                        } else {
+                            Picker("Mode", selection: $model.mode) {
+                                ForEach(caps.modes, id: \.self) { Text($0.rawValue).tag($0) }
+                            }
                         }
                         Picker("Resolution", selection: $model.resolution) {
                             ForEach(caps.resolutions, id: \.self) { Text("\($0) dpi").tag($0) }
@@ -77,11 +93,13 @@ struct ContentView: View {
                     Button("Scan selection", systemImage: "crop") {
                         Task { await model.scanRegion() }
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(!model.canScanRegion)
 
                     Button("Scan full bed", systemImage: "scanner") {
                         Task { await model.scan() }
                     }
+                    .buttonStyle(.borderedProminent)
                     .disabled(!model.canScan)
 
                     if let area = model.selectionArea {
@@ -103,8 +121,15 @@ struct ContentView: View {
                 }
 
                 Section {
-                    Button("Save…", systemImage: "square.and.arrow.down") { model.save() }
-                        .disabled(!model.canSave)
+                    Button("Save…", systemImage: "square.and.arrow.down") {
+                        model.isExporting = true
+                    }
+                    .disabled(!model.canSave)
+                    if !model.canSave && model.previewImage != nil {
+                        Text("Scan the selection or the full bed first, then Save.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 if let status = model.statusMessage {
@@ -118,7 +143,36 @@ struct ContentView: View {
             .frame(width: 300)
         }
         .frame(minWidth: 720, minHeight: 460)
+        .fileExporter(
+            isPresented: $model.isExporting,
+            document: model.exportDocument,
+            contentType: model.exportContentType,
+            defaultFilename: "scan"
+        ) { result in
+            model.noteExport(result)
+        }
         .task { await model.refreshDevices() }
+    }
+}
+
+/// Wraps a completed scan's bytes (PNG or TIFF) so SwiftUI's `fileExporter` can write them. Export
+/// only — reading isn't needed, and the exporter presents reliably even when run via `swift run`.
+struct ScanDocument: FileDocument {
+    static let readableContentTypes: [UTType] = [.png, .tiff]
+
+    let data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        data = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }
 

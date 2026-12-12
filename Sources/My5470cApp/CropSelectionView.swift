@@ -35,6 +35,10 @@ struct CropSelectionView: View {
                         .stroke(Color.accentColor, lineWidth: 1.5)
                 }
             }
+            // Fill the whole preview so the first drag has something to hit: an empty ZStack
+            // collapses to zero size, which would make the gesture area 0×0 until a selection
+            // already existed (you could never start the first drag).
+            .frame(width: size.width, height: size.height)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 2)

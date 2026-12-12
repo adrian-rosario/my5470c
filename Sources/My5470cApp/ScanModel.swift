@@ -146,18 +146,25 @@ final class ScanModel {
         statusMessage = "Scanned \(data.count / 1024) KB."
     }
 
-    /// Save the last scan via a save panel.
-    func save() {
-        guard let data = imageData else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [format == .png ? UTType.png : UTType.tiff]
-        panel.nameFieldStringValue = "scan.\(format.rawValue)"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try data.write(to: url)
-            statusMessage = "Saved to \(url.lastPathComponent)."
-        } catch {
+    /// Drives the SwiftUI `fileExporter` sheet. The Save button sets this true.
+    var isExporting = false
+
+    /// The content type the exporter writes, following the chosen format.
+    var exportContentType: UTType { format == .png ? .png : .tiff }
+
+    /// The last scan wrapped as a document for `fileExporter`, or `nil` when there is nothing to
+    /// save. Built from the already-scanned bytes — no re-scan.
+    var exportDocument: ScanDocument? { imageData.map(ScanDocument.init(data:)) }
+
+    /// Called by `fileExporter` on completion. Keeps status/error honest.
+    func noteExport(_ result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            statusMessage = "Saved to \(url.path(percentEncoded: false))"
+            errorMessage = nil
+        case .failure(let error):
             errorMessage = "Could not save: \(error.localizedDescription)"
+            statusMessage = nil
         }
     }
 
